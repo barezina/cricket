@@ -1,0 +1,31 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  ACM certificate for the cricket training list. Must live in us-east-1
+  because that is the only region CloudFront reads certificates from.
+  Deployed as a separate stack from main.yaml for that reason alone.
+
+Parameters:
+  DomainName:
+    Type: String
+    Description: Fully qualified domain name for the site.
+    Default: cricket.freewifi.click
+  HostedZoneId:
+    Type: String
+    Description: Route53 hosted zone that owns DomainName. Used for automatic DNS validation.
+
+Resources:
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref DomainName
+      ValidationMethod: DNS
+      # CloudFormation writes the validation CNAME into the zone itself and
+      # blocks until ACM issues. No manual DNS step.
+      DomainValidationOptions:
+        - DomainName: !Ref DomainName
+          HostedZoneId: !Ref HostedZoneId
+
+Outputs:
+  CertificateArn:
+    Description: Feed this into the main stack.
+    Value: !Ref Certificate

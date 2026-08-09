@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c7c46" />
+    <title>Cricket Training</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Loading…</h1>
+      <p class="sub" id="subtitle"></p>
+
+      <div class="card" id="add-card" hidden>
+        <form id="add-form" class="row" autocomplete="off">
+          <input
+            type="text"
+            id="name"
+            placeholder="Your name"
+            maxlength="60"
+            enterkeyhint="done"
+            required
+          />
+          <button type="submit" id="add-button">I'm in</button>
+        </form>
+        <p class="sub" style="margin: 0.6rem 0 0">
+          One person per entry. Bringing someone else along? Add their name
+          separately.
+        </p>
+        <p class="error" id="add-error" hidden></p>
+      </div>
+
+      <div class="card">
+        <p class="count" id="count"></p>
+        <p class="sub" id="yours-label" hidden>
+          You've added the names below. Tap &ldquo;Can't make it&rdquo; to take
+          one off the list.
+        </p>
+        <ol class="people plain" id="people"></ol>
+        <p class="loading" id="status">Loading…</p>
+      </div>
+
+      <footer><a href="/admin.html">Coaches</a></footer>
+    </main>
+
+    <script src="/app.js"></script>
+    <script>
+      const el = (id) => document.getElementById(id);
+      let currentList = null;
+
+      function render() {
+        const people = el("people");
+        people.replaceChildren();
+
+        if (!currentList) {
+          el("title").textContent = "No training list yet";
+          el("subtitle").textContent = "A coach needs to create one first.";
+          el("status").textContent = "";
+          el("count").textContent = "";
+          return;
+        }
+
+        el("title").textContent = currentList.title;
+        el("add-card").hidden = false;
+        el("status").hidden = true;
+
+        const count = currentList.count;
+        el("count").textContent =
+          count === 0
+            ? "Nobody yet — be the first."
+            : `${count} ${count === 1 ? "person" : "people"} coming`;
+
+        // Only ever your own names. The roster is the coaches' screen.
+        const yours = currentList.yours;
+        el("yours-label").hidden = yours.length === 0;
+        for (const entry of yours) {
+          const li = document.createElement("li");
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = entry.name;
+          const button = document.createElement("button");
+          button.className = "link";
+          button.textContent = "Can't make it";
+          button.onclick = () => removeEntry(entry.entryId);
+          li.append(name, button);
+          people.append(li);
+        }
+      }
+
+      async function load() {
+        try {
+          // Our tokens ride along so the server can return our own entries.
+          const data = await api("/list", { mine: mine.all() });
+          currentList = data.list;
+          render();
+        } catch (err) {
+          el("status").textContent = err.message;
+        }
+      }
+
+      async function removeEntry(entryId) {
+        try {
+          await api("/entries/remove", {
+            listId: currentList.listId,
+            entryId,
+            token: mine.tokenFor(currentList.listId, entryId),
+          });
+          mine.remove(currentList.listId, entryId);
+          await load();
+        } catch (err) {
+          showError(el("add-error"), err.message);
+        }
+      }
+
+      el("add-form").onsubmit = async (event) => {
+        event.preventDefault();
+        const input = el("name");
+        const button = el("add-button");
+        showError(el("add-error"), "");
+        button.disabled = true;
+        try {
+          const result = await api("/entries/add", {
+            listId: currentList.listId,
+            name: input.value,
+          });
+          mine.add(currentList.listId, result.entryId, result.token);
+          input.value = "";
+          await load();
+        } catch (err) {
+          showError(el("add-error"), err.message);
+        } finally {
+          button.disabled = false;
+        }
+      };
+
+      load();
+      // Someone else may have added a name while the phone sat in a pocket.
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) load();
+      });
+    </script>
+  </body>
+</html>

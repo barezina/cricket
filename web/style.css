@@ -1,0 +1,226 @@
+:root {
+  --bg: #f4f6f4;
+  --card: #ffffff;
+  --text: #17251b;
+  --muted: #5d6b61;
+  --line: #dde4de;
+  --accent: #1c7c46;
+  --accent-text: #ffffff;
+  --danger: #a32c2c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101612;
+    --card: #18211b;
+    --text: #e8efe9;
+    --muted: #9aa89f;
+    --line: #2a362d;
+    --accent: #3da368;
+    --accent-text: #06130b;
+    --danger: #e2726f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 1rem 1rem 4rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin: 0.5rem 0 0.25rem;
+}
+
+.sub {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 1.25rem;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+/* 16px minimum stops iOS Safari zooming in when a field is focused. */
+input[type="text"],
+input[type="password"] {
+  width: 100%;
+  font-size: 16px;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  min-height: 2.75rem; /* comfortable touch target */
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+button.link {
+  background: none;
+  color: var(--danger);
+  padding: 0.4rem 0.5rem;
+  min-height: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Understated until it matters: "Remove" and "Cancel" stay quiet, so the
+   red "Yes, remove" is the only thing shouting on the row. */
+button.link.muted {
+  color: var(--muted);
+}
+
+ol.people li.confirming .name {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.row input {
+  flex: 1;
+  min-width: 0;
+}
+
+ol.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: person;
+}
+
+ol.people li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+ol.people li:last-child {
+  border-bottom: 0;
+}
+
+ol.people li::before {
+  counter-increment: person;
+  content: counter(person);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  min-width: 1.25rem;
+}
+
+/* The participant screen lists only your own names, where numbering them
+   would imply a roster position that isn't shown. */
+ol.people.plain li::before {
+  content: none;
+}
+
+.name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.empty,
+.loading {
+  color: var(--muted);
+  padding: 0.5rem 0;
+}
+
+.count {
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.9rem;
+  margin-top: 0.6rem;
+}
+
+.banner {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.archive {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  color: var(--text);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0.75rem 0;
+  font-weight: 500;
+}
+
+.archive small {
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+footer {
+  text-align: center;
+  margin-top: 1.5rem;
+}
+
+footer a {
+  color: var(--muted);
+  font-size: 0.85rem;
+}

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c7c46" />
+    <title>Cricket Training — Coaches</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <!-- Sign in -->
+      <section id="login" hidden>
+        <h1>Coaches</h1>
+        <p class="sub">Enter the shared password.</p>
+        <div class="card">
+          <form id="login-form" class="row">
+            <input
+              type="password"
+              id="password"
+              placeholder="Password"
+              autocomplete="current-password"
+              required
+            />
+            <button type="submit">Sign in</button>
+          </form>
+          <p class="error" id="login-error" hidden></p>
+        </div>
+        <footer><a href="/">Back to the list</a></footer>
+      </section>
+
+      <!-- Manage -->
+      <section id="manage" hidden>
+        <h1 id="heading">Current list</h1>
+        <p class="sub" id="subtitle"></p>
+
+        <div class="banner" id="archive-banner" hidden>
+          Viewing a past list. It can't be changed.
+          <button class="link" id="back-to-current" style="color: inherit">
+            Back to current
+          </button>
+        </div>
+
+        <div class="card" id="title-card">
+          <label class="sub" for="title-input">List title</label>
+          <form id="title-form" class="row" style="margin-top: 0.4rem">
+            <input
+              type="text"
+              id="title-input"
+              maxlength="100"
+              placeholder="Cricket event and date here"
+              required
+            />
+            <button type="submit">Save</button>
+          </form>
+          <p class="error" id="title-error" hidden></p>
+        </div>
+
+        <div class="card">
+          <p class="count" id="count"></p>
+          <ol class="people" id="people"></ol>
+          <p class="loading" id="status">Loading…</p>
+          <p class="error" id="roster-error" hidden></p>
+        </div>
+
+        <div class="card">
+          <p class="count">Start a new list</p>
+          <p class="sub" style="margin: 0 0 0.7rem">
+            This saves the current list to history, where you can still read it
+            but nobody can change it, and creates a new one. The new list is
+            what participants see and sign up to from now on.
+          </p>
+          <form id="new-list-form" class="row" autocomplete="off">
+            <input
+              type="text"
+              id="new-list-title"
+              maxlength="100"
+              placeholder="Cricket event and date here"
+              required
+            />
+            <button type="submit">Create</button>
+          </form>
+          <p class="error" id="new-list-error" hidden></p>
+        </div>
+
+        <div class="card">
+          <p class="count">Previous lists</p>
+          <div id="archives"></div>
+        </div>
+
+        <footer>
+          <a href="/">Back to the list</a> &middot;
+          <a href="#" id="logout">Sign out</a>
+        </footer>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+    <script>
+      const el = (id) => document.getElementById(id);
+      let viewing = null; // the list currently on screen
+      let allLists = [];
+      let pendingRemoval = null; // entryId awaiting an "are you sure" confirm
+
+      function show(section) {
+        el("login").hidden = section !== "login";
+        el("manage").hidden = section !== "manage";
+      }
+
+      function renderList() {
+        el("heading").textContent = viewing.title;
+        el("subtitle").textContent = viewing.createdAt
+          ? "Created " + new Date(viewing.createdAt).toLocaleString()
+          : "";
+        el("title-input").value = viewing.title;
+
+        // Past lists are read-only, enforced by the API as well as here.
+        el("archive-banner").hidden = viewing.isLatest;
+        el("title-card").hidden = !viewing.isLatest;
+
+        const entries = viewing.entries;
+        el("count").textContent =
+          entries.length === 0
+            ? "Nobody has signed up yet."
+            : `${entries.length} ${entries.length === 1 ? "person" : "people"} coming`;
+        el("status").hidden = true;
+
+        const people = el("people");
+        people.replaceChildren();
+        for (const entry of entries) {
+          const li = document.createElement("li");
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = entry.name;
+          li.append(name);
+
+          // Removing is only offered on the current list; history is read-only.
+          if (viewing.isLatest) {
+            if (pendingRemoval === entry.entryId) {
+              // Second tap confirms. Naming the person guards against
+              // mis-taps on a small screen.
+              li.classList.add("confirming");
+              name.textContent = `Remove ${entry.name}?`;
+              const yes = document.createElement("button");
+              yes.className = "link";
+              yes.textContent = "Yes, remove";
+              yes.onclick = () => removeEntry(entry.entryId);
+              const no = document.createElement("button");
+              no.className = "link muted";
+              no.textContent = "Cancel";
+              no.onclick = () => {
+                pendingRemoval = null;
+                renderList();
+              };
+              li.append(yes, no);
+            } else {
+              const remove = document.createElement("button");
+              remove.className = "link muted";
+              remove.textContent = "Remove";
+              remove.onclick = () => {
+                pendingRemoval = entry.entryId;
+                renderList();
+              };
+              li.append(remove);
+            }
+          }
+          people.append(li);
+        }
+      }
+
+      async function removeEntry(entryId) {
+        showError(el("roster-error"), "");
+        try {
+          await api("/admin/entries/remove", {
+            listId: viewing.listId,
+            entryId,
+          });
+          pendingRemoval = null;
+          await openList(viewing.listId, false);
+        } catch (err) {
+          pendingRemoval = null;
+          showError(el("roster-error"), err.message);
+          renderList();
+        }
+      }
+
+      function renderArchives() {
+        const box = el("archives");
+        box.replaceChildren();
+        const past = allLists.filter((l) => !l.isLatest);
+        if (past.length === 0) {
+          const p = document.createElement("p");
+          p.className = "empty";
+          p.textContent = "None yet.";
+          box.append(p);
+          return;
+        }
+        for (const meta of past) {
+          const button = document.createElement("button");
+          button.className = "archive";
+          const label = document.createElement("span");
+          label.textContent = meta.title;
+          const when = document.createElement("small");
+          when.textContent = meta.createdAt
+            ? new Date(meta.createdAt).toLocaleDateString()
+            : "";
+          button.append(label, when);
+          button.onclick = () => openList(meta.listId);
+          box.append(button);
+        }
+      }
+
+      async function openList(listId, scroll = true) {
+        pendingRemoval = null; // never carry a half-confirmed removal across
+        const data = await api("/admin/lists/" + listId);
+        viewing = data.list;
+        renderList();
+        if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      async function loadAll() {
+        const data = await api("/admin/lists");
+        allLists = data.lists;
+        renderArchives();
+        if (allLists.length === 0) {
+          el("heading").textContent = "No lists yet";
+          el("subtitle").textContent = "Start one below.";
+          el("title-card").hidden = true;
+          el("status").hidden = true;
+          el("count").textContent = "";
+          viewing = null;
+          return;
+        }
+        await openList(allLists[0].listId);
+      }
+
+      async function start() {
+        const session = await api("/admin/session");
+        if (!session.authed) return show("login");
+        show("manage");
+        await loadAll();
+      }
+
+      el("login-form").onsubmit = async (event) => {
+        event.preventDefault();
+        showError(el("login-error"), "");
+        try {
+          await api("/admin/login", { password: el("password").value });
+          el("password").value = "";
+          show("manage");
+          await loadAll();
+        } catch (err) {
+          showError(el("login-error"), err.message);
+        }
+      };
+
+      el("title-form").onsubmit = async (event) => {
+        event.preventDefault();
+        showError(el("title-error"), "");
+        try {
+          await api("/admin/title", {
+            listId: viewing.listId,
+            title: el("title-input").value,
+          });
+          await loadAll();
+        } catch (err) {
+          showError(el("title-error"), err.message);
+        }
+      };
+
+      el("new-list-form").onsubmit = async (event) => {
+        event.preventDefault();
+        showError(el("new-list-error"), "");
+        const input = el("new-list-title");
+        try {
+          await api("/admin/lists", { title: input.value });
+          input.value = "";
+          await loadAll(); // scrolls to the new list, which is now current
+        } catch (err) {
+          showError(el("new-list-error"), err.message);
+        }
+      };
+
+      el("back-to-current").onclick = () => openList(allLists[0].listId);
+
+      el("logout").onclick = async (event) => {
+        event.preventDefault();
+        await api("/admin/logout", {});
+        location.reload();
+      };
+
+      start().catch((err) => {
+        show("login");
+        showError(el("login-error"), err.message);
+      });
+    </script>
+  </body>
+</html>
